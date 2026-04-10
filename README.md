@@ -1,57 +1,169 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Startup Auction
 
-## Getting Started
+A Next.js app for running a startup auction event with:
 
-First, run the development server:
+- Team registration and login
+- Payment status flow
+- Admin startup management
+- Live auction control (start, bid +/- 5, sell, stop)
+- Public battleground live board
+- Email notifications (registration + payment receipt)
+
+## Tech Stack
+
+- Next.js (App Router)
+- React
+- Prisma
+- PostgreSQL
+- Nodemailer
+- Razorpay checkout (frontend)
+
+## Prerequisites
+
+- Node.js 20+
+- PostgreSQL database
+
+## Environment Variables
+
+Create a `.env` file in the project root.
+
+```bash
+# Database
+DATABASE_URL="postgresql://user:password@localhost:5432/startup_auction"
+
+# Session/auth (minimum 16 characters)
+SESSION_SECRET="replace-with-a-long-random-secret"
+
+# Admin credentials
+ADMIN_USER_ID="admin"
+ADMIN_PASSWORD="admin-password"
+
+# Razorpay (client-side)
+NEXT_PUBLIC_RAZORPAY_KEY_ID="rzp_test_xxxxx"
+
+# SMTP mail
+SMTP_HOST="smtp.example.com"
+SMTP_PORT="587"
+SMTP_SECURE="false"
+SMTP_USER="smtp-user"
+SMTP_PASS="smtp-password"
+MAIL_FROM="no-reply@example.com"
+```
+
+## Setup
+
+```bash
+npm install
+```
+
+Generate Prisma client:
+
+```bash
+npx prisma generate
+```
+
+Apply migrations (if you maintain migrations locally):
+
+```bash
+npx prisma migrate dev
+```
+
+Start development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+App runs at `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Available Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `npm run dev` - start dev server
+- `npm run build` - generate Prisma client and build Next.js app
+- `npm run start` - start production server
+- `npm run lint` - run ESLint
 
-## Nodemailer Integration
+## Main App Routes
 
-Set these variables in `.env`:
+- `/` - home/register + team login entry
+- `/register` - team registration
+- `/payment?teamId=...` - payment screen
+- `/success` - post-payment success page
+- `/team/dashboard?teamId=...` - team dashboard (session protected)
+- `/team/details?teamId=...` - team portfolio/details
+- `/battleground` - public live auction board
+- `/admin/login` - admin login
+- `/admin/dashboard` - admin startup manager
+- `/admin/manageAuction` - admin live auction control panel
 
-```bash
-SMTP_HOST=
-SMTP_PORT=
-SMTP_SECURE=false
-SMTP_USER=
-SMTP_PASS=
-MAIL_FROM=
+## API Routes
+
+### Admin APIs
+
+- `POST /api/admin/login` - admin sign-in and cookie set
+- `POST /api/admin/logout` - admin sign-out and cookie clear
+- `GET /api/admin/startups` - list startups (admin only)
+- `POST /api/admin/startups` - create startup (admin only)
+- `GET /api/admin/manage-auction` - get auction state (admin only)
+- `POST /api/admin/manage-auction` - start a startup auction (`startupId`)
+- `PATCH /api/admin/manage-auction` - update live auction
+
+  - `action: "bid"` with `direction: "plus" | "minus"` and `teamId`
+  - `action: "sell"` to finalize sale
+
+- `DELETE /api/admin/manage-auction` - stop live auction and reset state
+- `POST /api/admin/wallet-credits` - add credits to all teams
+- `DELETE /api/admin/wallet-credits` - reset all teams wallet to 0
+
+### Team APIs
+
+- `POST /api/teams/registration` - register a team and set session cookie
+- `GET /api/teams/registration` - list teams
+- `POST /api/teams/loginTeam` - team login and session cookie set
+- `GET /api/teams/getTeamById/:id` - dashboard data (owner only)
+- `GET /api/teams/details/:id` - team + sold startups (owner only)
+- `PATCH /api/teams/markPaid/:id` - mark payment complete (owner only)
+
+### Public APIs
+
+- `GET /api/battleground` - live auction state, teams, sold startups
+- `POST /api/send-mail` - generic send mail endpoint
+- `GET /api/test-email?email=...&type=registration|payment` - send test template email
+
+## Auth Notes
+
+- Team session cookie: `startup_auction_session`
+- Admin session cookie: `startup_auction_admin_session`
+- Both depend on `SESSION_SECRET` and are `httpOnly`
+
+## Email Notes
+
+- Registration API attempts to send confirmation email after team creation.
+- Payment completion API attempts to send receipt email.
+- Email failures are logged and do not block successful registration/payment updates.
+
+## Project Structure (High Level)
+
+```text
+src/
+  app/
+    admin/            # admin pages
+    api/              # route handlers
+    battleground/     # public live board
+    payment/          # razorpay flow
+    register/         # registration page
+    team/             # team dashboard/details
+  components/         # UI components
+  lib/                # auth, prisma, mail utilities
+  generated/prisma/   # generated prisma client
+prisma/
+  schema.prisma
 ```
 
-Send an email via API:
+## Quick API Example
 
 ```bash
 curl -X POST http://localhost:3000/api/send-mail \
   -H "Content-Type: application/json" \
-  -d "{\"to\":\"recipient@example.com\",\"subject\":\"Test\",\"text\":\"Hello from startup-auction\"}"
+  -d "{\"to\":\"recipient@example.com\",\"subject\":\"Test\",\"text\":\"Hello from startup auction\"}"
 ```
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
